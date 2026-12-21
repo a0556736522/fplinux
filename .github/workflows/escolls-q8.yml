@@ -16,31 +16,39 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 340
     steps:
+      # The latest published build: its exact dependency inputs are preserved.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          repository: fplinux/fplinux
+          ref: f144813955e33a06d729bdade6dea41aa11b78cc
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.14"
       - name: Prepare the runner
         run: sh .github/scripts/prepare-linux.sh
+      - name: Restore the release dependencies
+        run: ./fplinux dependencies restore --release f144813955e3
       - name: Create the headless target
         run: |
           ./fplinux target new "$TARGET" --platform ums9117 --brand Escolls --product "Q8"
           git add "targets/$TARGET"
       - name: Set up the build environment
-        run: ./fplinux setup "$TARGET" --host windows
+        run: ./fplinux setup "$TARGET" --host windows --offline
       - name: Check the host
         run: ./fplinux doctor
-      - name: Build and package for Windows
-        run: ./fplinux package --target "$TARGET" --host windows --output-directory "$FPLINUX_DATA_DIR/ci/package"
+      - name: Build
+        run: ./fplinux build "$TARGET" --without-device-data
+      - name: Package for Windows
+        run: |
+          ./fplinux package "$TARGET" --host windows --output-directory "$FPLINUX_DATA_DIR/ci/packages"
+          ls -l "$FPLINUX_DATA_DIR/ci/packages"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: escolls-q8-windows
           path: |
-            ${{ env.FPLINUX_DATA_DIR }}/ci/package/*windows*.zip
-            ${{ env.FPLINUX_DATA_DIR }}/ci/package/SHA256SUMS
-            ${{ env.FPLINUX_DATA_DIR }}/ci/package/RELEASE.json
+            ${{ env.FPLINUX_DATA_DIR }}/ci/packages/*.zip
+            !${{ env.FPLINUX_DATA_DIR }}/ci/packages/*-sources.zip
           if-no-files-found: error
           include-hidden-files: true
           compression-level: 0
