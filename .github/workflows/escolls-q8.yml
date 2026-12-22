@@ -32,6 +32,12 @@ jobs:
       - name: Create the headless target
         run: |
           ./fplinux target new "$TARGET" --platform ums9117 --brand Escolls --product "Q8"
+          # The headless template omits a package that fplinux-session requires.
+          sed -i 's/^packages = \["fplinux-font-terminus-6x12"\]$/packages = ["fplinux-audio", "fplinux-font-terminus-6x12"]/' "targets/$TARGET/target.toml"
+          # The vendor updater connects this phone family with key 1.
+          sed -i 's/^boot_instructions = .*/boot_instructions = "Power the phone off, hold 1, then connect USB while keeping 1 pressed."/' "targets/$TARGET/target.toml"
+          grep -q '"fplinux-audio"' "targets/$TARGET/target.toml"
+          grep -q 'hold 1,' "targets/$TARGET/target.toml"
           git add "targets/$TARGET"
       - name: Set up the build environment
         run: ./fplinux setup "$TARGET" --host windows --offline
