@@ -29,6 +29,14 @@ jobs:
         run: sh .github/scripts/prepare-linux.sh
       - name: Restore the release dependencies
         run: ./fplinux dependencies restore --release f144813955e3
+      # Upstream fix for phones without a supported screen, newer than this release.
+      - name: Apply the upstream headless boot fix
+        run: |
+          fix=8c9af2d13814cebd7f9be34d0266ec13631829d5
+          git fetch --no-tags --depth=2 origin "$fix"
+          git diff --binary "$fix^" "$fix" -- platforms scripts | git apply --index
+          git diff --cached --stat
+          grep -q FPLINUX_BOOTSTRAP_HAS_DISPLAY scripts/fplinux_cli/build/bootstrap/recipe.py
       - name: Create the headless target
         run: |
           ./fplinux target new "$TARGET" --platform ums9117 --brand Escolls --product "Q8"
